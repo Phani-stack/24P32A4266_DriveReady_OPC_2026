@@ -1,0 +1,7 @@
+id,name,category,price,unit,available
+1,Chocolate Cake,Cakes,550,kg,true
+2,Black Forest Cake,Cakes,650,kg,true
+3,Red Velvet Cake,Cakes,700,kg,true
+4,Chocolate Brownie,Desserts,80,piece,true
+5,Vanilla Cupcake,Cupcakes,50,piece,true
+6,Garlic Bread,Bread,100,pack,true
