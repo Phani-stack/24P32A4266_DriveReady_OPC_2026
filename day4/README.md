@@ -2,13 +2,13 @@
 
 This project is a chat-based order assistant built for **Sweet Crumbs Home Bakery**. It helps customers place cake and cupcake orders through a conversation instead of filling out a form.
 
-I built this using LangChain, Pydantic and Google Sheets, so the assistant can understand customer messages, check bakery timings, calculate prices and save orders.
+It uses LangChain and Pydantic to understand customer messages, check bakery timings, calculate prices and save validated orders to a local CSV file.
 
 ## 
 
 -  `is_open(day)` checks whether the bakery is open on the requested day.
 -  `get_price(item, qty)` gets the price based on the menu and quantity.
--  `log_order(...)` validates the order details and saves them to Google Sheets.
+-  `log_order(...)` validates the order details and saves them to `day4/orders.csv`.
 
 ## Handling customer messages
 
@@ -26,11 +26,9 @@ Using Pydantic and `with_structured_output(Order)`, the assistant converts the m
 
 The order is validated before being processed.
 
-## Google Sheets Integration
+## Local Order Storage
 
-The assistant connects to Google Sheets using `gspread` and stores order details in a sheet called **Sweet Crumbs Orders**.
-
-If the sheet doesn't exist, the notebook can create it automatically. This makes it easier to keep track of customer orders without manually entering every detail.
+The notebook creates `day4/orders.csv` with a header row when needed and appends each validated order. This avoids requiring Colab authentication or Google Sheets credentials.
 
 ## Experiments
 

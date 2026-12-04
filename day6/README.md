@@ -18,13 +18,13 @@ START ──► classify ──► [order | faq | other] ──► END
 
 ## Setup & Usage
 
-1. Install dependencies in Google Colab:
+1. Install dependencies in the Python environment selected in VS Code:
 
    ```bash
-   !pip install -q langchain langchain-groq langgraph chromadb pydantic
+   python -m pip install langchain langchain-groq langgraph chromadb pydantic python-dotenv
    ```
 
-2. Configure `GROQ_API_KEY` via Colab Secrets (with a `getpass` fallback if needed) and initialize the model:
+2. Set `GROQ_API_KEY` in the project-root `.env` file. The notebook loads it and initializes the model:
 
    ```python
    llm = ChatGroq(model="openai/gpt-oss-120b", temperature=0)

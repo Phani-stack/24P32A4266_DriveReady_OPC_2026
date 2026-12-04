@@ -2,7 +2,7 @@
 
 This repository contains a Jupyter Notebook demonstrating how to build an agentic AI assistant for **Sweet Crumbs Home Bakery** using **LangChain**, **LangGraph**, **ChromaDB**, and the **Groq API** (`openai/gpt-oss-20b`).
 
-The notebook covers vector-based FAQ retrieval (RAG), custom `@tool` definitions, thread-scoped conversational memory via `InMemorySaver`, and environment dependency troubleshooting in Google Colab.
+The notebook covers vector-based FAQ retrieval (RAG), custom `@tool` definitions, and thread-scoped conversational memory via `InMemorySaver`.
 
 ---
 
@@ -23,26 +23,22 @@ The assistant combines deterministic business logic with semantic policy lookup 
 
 ## 🛠️ Prerequisites & Installation
 
-Run the following dependencies in Google Colab (restart the runtime if prompted after upgrading core packages):
+Install the notebook dependencies into the Python environment selected in VS Code:
 
 ```bash
-pip install -q chromadb opentelemetry-api==1.45.2 opentelemetry-sdk==1.45.2 opentelemetry-exporter-otlp-common==0.66b2
-pip install -q langchain langchain-core langchain-groq langchain-openai langgraph
+python -m pip install chromadb langchain langchain-core langchain-groq langchain-openai langgraph python-dotenv
 ```
 
 ### API Key Configuration
 
-Store your Groq API key in **Google Colab Secrets** under the name `GROQ_API_KEY`, then load it into your client:
+Set `GROQ_API_KEY` in the project-root `.env` file. The notebook loads it into the Groq client:
 
 ```python
 import os
-from google.colab import userdata
 
-groq_api_key = (
-    userdata.get("GROQ_API_KEY")
-    if "google.colab" in globals()
-    else os.getenv("GROQ_API_KEY")
-)
+from dotenv import load_dotenv
+load_dotenv()
+groq_api_key = os.getenv("GROQ_API_KEY")
 ```
 
 *(Note: Ensure you pass the `groq_api_key` variable—not the literal string `"GROQ_API_KEY"`—to `ChatOpenAI` or `ChatGroq` to avoid `401 Invalid API Key` errors.)*
@@ -54,8 +50,8 @@ groq_api_key = (
 ### 1. ChromaDB FAQ Vector Store Setup
 Initializes `chromadb.Client()`, creates the `sweet_crumbs_faq` collection, upserts 12 bakery policy documents, and tests semantic retrieval with a sample query (`"Can you send the cake to my house?"`).
 
-### 2. LangChain Environment & Dependency Cleanup
-Installs `langchain`, `langchain-core`, `langchain-groq`, `langchain-openai`, and `langgraph`, verifies package versions (`langchain-core 1.8.5`, `langchain-groq 1.2.1`), and performs a clean cache-free reinstall to resolve `langchain_core` import conflicts.
+### 2. LangChain Environment
+Uses the packages installed in the selected Python environment; the notebook does not uninstall or modify shared packages.
 
 ### 3. LLM Initialization (`ChatGroq` & `ChatOpenAI`)
 Demonstrates connecting to Groq's `openai/gpt-oss-20b` model both via `ChatGroq` and via `ChatOpenAI` pointed at Groq's OpenAI-compatible endpoint (`https://api.groq.com/openai/v1`).

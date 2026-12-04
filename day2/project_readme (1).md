@@ -19,24 +19,27 @@ Using the `openai/gpt-oss-20b` model hosted on Groq, this project builds interac
 To run the code in this notebook, you will need:
 
 1. A **Groq API Key**.
-2. Python 3.x with the `openai` library installed.
+2. Python 3.x with the `openai` and `python-dotenv` libraries installed.
 
 ### Installation
 
 ```bash
-pip install openai
+python -m pip install openai python-dotenv
 ```
 
-### Configuration (Google Colab)
+### Configuration (local)
 
-Store your API key in **Colab Secrets** under the name `GROQ_API_KEY` and initialize the client:
+Set `GROQ_API_KEY` in the project-root `.env` file. The notebook loads it automatically:
 
 ```python
-from google.colab import userdata
+import os
+
+from dotenv import load_dotenv
 from openai import OpenAI
 
+load_dotenv()
 client = OpenAI(
-    api_key=userdata.get("GROQ_API_KEY"),
+    api_key=os.getenv("GROQ_API_KEY"),
     base_url="https://api.groq.com/openai/v1",
 )
 ```
@@ -44,7 +47,7 @@ client = OpenAI(
 ## 🧪 Notebook Breakdown
 
 ### 1. Setup & Basic Connection Test
-Installs the `openai` SDK and verifies the Groq endpoint by requesting a joke with a simple `"You are a funny joker"` system prompt.
+Loads the local environment and verifies the Groq endpoint by requesting a joke with a simple `"You are a funny joker"` system prompt.
 
 ### 2. Sweet Crumbs Bakery Assistant (With Guardrails)
 Implements a stateful chat loop (`MAX_TURNS = 8`) for **Sweet Crumbs Home Bakery** (`plum cake`: ₹500, `chocolate cake`: ₹650, `cupcake`: ₹80).

@@ -1,0 +1,15 @@
+# Credentials
+credentials.json
+**/credentials.json
+
+# Python
+__pycache__/
+*.pyc
+
+# Environment variables
+.env
+.env.*
+
+# Virtual environments
+venv/
+.venv/
