@@ -8,7 +8,10 @@ from pathlib import Path
 from datetime import datetime
 
 from dotenv import load_dotenv
-from groq import Groq
+
+from langchain_groq import ChatGroq
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import JsonOutputParser
 
 from telegram import Update
 from telegram.ext import (
@@ -34,17 +37,36 @@ MODEL = "openai/gpt-oss-20b"
 BAKERY_FILE = BASE_DIR / "bakery.csv"
 ORDERS_FILE = BASE_DIR / "orders.csv"
 
-groq = Groq(api_key=GROQ_API_KEY)
+print(BAKERY_FILE)
+
+
+# ---------------- LANGCHAIN MODEL ----------------
+
+llm = ChatGroq(
+    model=MODEL,
+    api_key=GROQ_API_KEY,
+    temperature=0.2
+)
+
+parser = JsonOutputParser()
 
 
 # ---------------- CSV OPERATIONS ----------------
 
 def load_bakery():
-    with open(BAKERY_FILE, "r", newline="", encoding="utf-8") as file:
+
+    with open(
+        BAKERY_FILE,
+        "r",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
         return list(csv.DictReader(file))
 
 
 def save_order(order):
+
     fieldnames = [
         "order_id",
         "telegram_user_id",
@@ -58,8 +80,17 @@ def save_order(order):
 
     file_exists = ORDERS_FILE.exists()
 
-    with open(ORDERS_FILE, "a", newline="", encoding="utf-8") as file:
-        writer = csv.DictWriter(file, fieldnames=fieldnames)
+    with open(
+        ORDERS_FILE,
+        "a",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
+        writer = csv.DictWriter(
+            file,
+            fieldnames=fieldnames
+        )
 
         if not file_exists or ORDERS_FILE.stat().st_size == 0:
             writer.writeheader()
@@ -68,27 +99,38 @@ def save_order(order):
 
 
 def load_orders():
+
     if not ORDERS_FILE.exists():
         return []
 
-    with open(ORDERS_FILE, "r", newline="", encoding="utf-8") as file:
+    with open(
+        ORDERS_FILE,
+        "r",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
         return list(csv.DictReader(file))
 
 
 # ---------------- BAKERY OPERATIONS ----------------
 
 def format_menu():
+
     products = load_bakery()
 
     result = "SWEET CRAVINGS BAKERY\n"
     result += "Our Available Products\n\n"
 
     for product in products:
+
         if product["available"].lower() == "true":
+
             result += (
                 f"{product['name']}\n"
                 f"Category: {product['category']}\n"
-                f"Price: ₹{product['price']} per {product['unit']}\n\n"
+                f"Price: ₹{product['price']} "
+                f"per {product['unit']}\n\n"
             )
 
     return result
@@ -96,7 +138,11 @@ def format_menu():
 
 def place_order(product_name, quantity, user_id):
 
-    if not isinstance(quantity, int) or not 1 <= quantity <= 100:
+    if (
+        isinstance(quantity, bool)
+        or not isinstance(quantity, int)
+        or not 1 <= quantity <= 100
+    ):
         return "Please provide a quantity between 1 and 100."
 
     if not isinstance(product_name, str) or not product_name.strip():
@@ -107,13 +153,14 @@ def place_order(product_name, quantity, user_id):
     product = next(
         (
             item for item in products
-            if item["name"].strip().lower() == product_name.strip().lower()
+            if item["name"].strip().lower()
+            == product_name.strip().lower()
         ),
         None
     )
 
     if not product:
-        return "Sorry, this product is not available in our bakery."
+        return "Sorry, this product is not available."
 
     if product["available"].lower() != "true":
         return "Sorry, this product is currently unavailable."
@@ -124,7 +171,10 @@ def place_order(product_name, quantity, user_id):
     existing_orders = load_orders()
 
     order_id = max(
-        (int(order["order_id"]) for order in existing_orders),
+        (
+            int(order["order_id"])
+            for order in existing_orders
+        ),
         default=0
     ) + 1
 
@@ -152,7 +202,73 @@ def place_order(product_name, quantity, user_id):
     )
 
 
-# ---------------- GROQ AI ----------------
+# ---------------- LANGCHAIN PROMPT ----------------
+
+prompt = ChatPromptTemplate.from_messages([
+
+    (
+        "system",
+        """
+        You are an intelligent bakery assistant
+        for Sweet Cravings Bakery.
+
+        Available products:
+        {products}
+
+        Your responsibilities:
+
+        1. Answer questions about bakery products.
+        2. Explain product prices.
+        3. Help customers select products.
+        4. Understand customer order requests.
+        5. Never invent product names or prices.
+        6. Never confirm an order yourself.
+        7. Never claim an order was saved.
+        8. Ask for clarification if information is missing.
+
+        Return a JSON object with this structure:
+
+        {{
+            "intent": "chat",
+            "product": null,
+            "quantity": 0,
+            "message": "Your response"
+        }}
+
+        Supported intents:
+
+        chat:
+            Normal conversations and questions.
+
+        menu:
+            When the customer asks for the menu.
+
+        place_order:
+            When the customer clearly requests an order.
+
+        For place_order:
+            - Extract the exact product name.
+            - Extract quantity as an integer.
+            - If product or quantity is unclear,
+              ask the customer for clarification.
+            - Never assume missing quantities.
+
+        Return only valid JSON.
+        """
+    ),
+
+    (
+        "human",
+        "{user_message}"
+    )
+
+])
+
+
+# ---------------- LANGCHAIN CHAIN ----------------
+
+bakery_chain = prompt | llm | parser
+
 
 def get_ai_response(user_message):
 
@@ -163,69 +279,18 @@ def get_ai_response(user_message):
         if product["available"].lower() == "true"
     ]
 
-    completion = groq.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {
-                "role": "system",
-                "content": f"""
-You are an intelligent bakery assistant for Sweet Cravings Bakery.
+    result = bakery_chain.invoke({
 
-Your available products are:
-{json.dumps(available_products, indent=2)}
+        "products": json.dumps(
+            available_products,
+            indent=2
+        ),
 
-Your responsibilities:
+        "user_message": user_message
 
-1. Answer customer questions about bakery products.
-2. Explain product prices using the provided catalogue.
-3. Help customers select products.
-4. Understand customer order requests.
-5. Never invent product names or prices.
-6. Never confirm an order yourself.
-7. Never claim an order was saved.
-8. Ask for clarification if product or quantity is missing.
+    })
 
-Return ONLY valid JSON using this structure:
-
-{{
-    "intent": "chat",
-    "product": null,
-    "quantity": 0,
-    "message": "Your response"
-}}
-
-Supported intents:
-
-1. chat
-   For greetings, questions and normal conversations.
-
-2. menu
-   When the customer asks to see the menu.
-
-3. place_order
-   When the customer clearly requests an order.
-
-For place_order:
-- Extract the exact product name from the catalogue.
-- Extract the quantity as an integer.
-- If either is unclear, ask for clarification.
-- Do not assume missing quantities.
-
-Return a JSON object only.
-"""
-            },
-            {
-                "role": "user",
-                "content": user_message
-            }
-        ],
-        response_format={"type": "json_object"},
-        temperature=0.2
-    )
-
-    content = completion.choices[0].message.content
-
-    return json.loads(content)
+    return result
 
 
 # ---------------- TELEGRAM COMMANDS ----------------
@@ -279,14 +344,17 @@ async def my_orders(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ]
 
     if not user_orders:
+
         await update.message.reply_text(
             "You haven't placed any orders yet."
         )
+
         return
 
     result = "YOUR ORDERS\n\n"
 
     for order in user_orders:
+
         result += (
             f"Order ID: {order['order_id']}\n"
             f"Product: {order['product']}\n"
@@ -306,6 +374,7 @@ async def handle_message(
 ):
 
     user_message = update.message.text
+
     user_id = update.effective_user.id
 
     await update.message.reply_text(
@@ -320,17 +389,22 @@ async def handle_message(
         )
 
         intent = result.get("intent")
-        message = result.get("message", "How can I help you?")
+
+        message = result.get(
+            "message",
+            "How can I help you?"
+        )
 
         if intent == "menu":
 
-            await update.message.reply_text(
-                format_menu()
-            )
+            response = format_menu()
+
+            await update.message.reply_text(response)
 
         elif intent == "place_order":
 
             product = result.get("product")
+
             quantity = result.get("quantity")
 
             if (
@@ -340,7 +414,9 @@ async def handle_message(
                 or not isinstance(quantity, int)
                 or quantity <= 0
             ):
+
                 await update.message.reply_text(message)
+
                 return
 
             response = await asyncio.to_thread(
@@ -370,19 +446,34 @@ async def handle_message(
 def main():
 
     if not TELEGRAM_TOKEN or not GROQ_API_KEY:
+
         raise ValueError(
             "Missing TELEGRAM_BOT_TOKEN or GROQ_API_KEY in .env"
         )
 
     if not BAKERY_FILE.exists():
+
         raise FileNotFoundError("bakery.csv not found.")
 
-    app = Application.builder().token(TELEGRAM_TOKEN).build()
+    app = Application.builder().token(
+        TELEGRAM_TOKEN
+    ).build()
 
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("menu", menu))
-    app.add_handler(CommandHandler("help", help_command))
-    app.add_handler(CommandHandler("myorders", my_orders))
+    app.add_handler(
+        CommandHandler("start", start)
+    )
+
+    app.add_handler(
+        CommandHandler("menu", menu)
+    )
+
+    app.add_handler(
+        CommandHandler("help", help_command)
+    )
+
+    app.add_handler(
+        CommandHandler("myorders", my_orders)
+    )
 
     app.add_handler(
         MessageHandler(
@@ -391,7 +482,7 @@ def main():
         )
     )
 
-    print("Sweet Cravings Bakery Bot is running...")
+    print("Sweet Cravings LangChain Bakery Bot is running...")
 
     app.run_polling()
 
